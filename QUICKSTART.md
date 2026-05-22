@@ -5,7 +5,7 @@ QUICK START
 
 ### Option 1: Docker (Recommended)
 docker-compose up -d
-# Qdrant: http://localhost:6333
+# MongoDB: mongodb://localhost:27017
 # Redis: http://localhost:6379
 # Service: http://localhost:8000
 # Metrics: http://localhost:9090
@@ -17,7 +17,7 @@ pip install -r requirements.txt
 python -m nltk.downloader punkt
 cp config/.env.example config/.env
 
-# Start dependencies (Redis, Qdrant) separately
+# Start dependencies (Redis, MongoDB) separately
 redis-server
 # Then in another terminal:
 python main.py
@@ -86,8 +86,8 @@ CONFIGURATION
 Edit config/.env:
 - SERVICE_PORT: Service port (default: 8000)
 - EMBEDDING_MODEL: Model name (default: all-MiniLM-L6-v2)
-- VECTOR_DB_TYPE: qdrant, milvus, elasticsearch (default: qdrant)
-- VECTOR_DB_HOST: Database host (default: localhost)
+- VECTOR_DB_TYPE: mongo (default: mongo)
+- VECTOR_DB_URI: MongoDB URI (default: mongodb://localhost:27017)
 - REDIS_HOST: Redis host (default: localhost)
 - CHUNKING_STRATEGY: semantic, token_based, hybrid
 - MAX_CHUNK_TOKENS: Chunk size in tokens (default: 300)

@@ -25,7 +25,7 @@ python main.py
 ✅ **Semantic Search**: Find similar documents using embeddings  
 ✅ **Multiple Chunking**: Semantic, token-based, and hybrid strategies  
 ✅ **Caching**: Redis-based embedding cache with content deduplication  
-✅ **Vector DB**: Qdrant integration (extensible to other DBs)  
+✅ **Vector DB**: MongoDB integration (extensible to other DBs)  
 ✅ **FastAPI**: Production-ready REST API  
 ✅ **Metrics**: Prometheus monitoring built-in  
 ✅ **Logging**: Structured JSON logging  
@@ -39,7 +39,7 @@ FastAPI App
 RAG Service (Orchestrator)
     ├── Embedding Model (Sentence Transformers)
     ├── Document Chunker (Semantic/Token/Hybrid)
-    ├── Vector Store (Qdrant)
+    ├── Vector Store (MongoDB)
     ├── Redis Cache
     └── Content Deduplicator
 ```
@@ -89,8 +89,8 @@ Create `config/.env`:
 ```env
 SERVICE_PORT=8000
 EMBEDDING_MODEL=all-MiniLM-L6-v2
-VECTOR_DB_TYPE=qdrant
-VECTOR_DB_HOST=localhost
+VECTOR_DB_TYPE=mongo
+VECTOR_DB_URI=mongodb://localhost:27017
 REDIS_HOST=localhost
 CHUNKING_STRATEGY=semantic
 MAX_CHUNK_TOKENS=300
@@ -128,7 +128,7 @@ python dev_utils.py
 - **Hybrid**: Combines both approaches
 
 ### Storage Options
-- **Qdrant**: Production vector database
+- **MongoDB**: Production vector database
 - **In-Memory**: Testing and development
 
 ### Key Concepts from Article
@@ -167,8 +167,8 @@ spec:
         ports:
         - containerPort: 8000
         env:
-        - name: VECTOR_DB_HOST
-          value: qdrant-service
+        - name: VECTOR_DB_URI
+          value: mongodb://mongo-service:27017
         - name: REDIS_HOST
           value: redis-service
 ```
@@ -179,13 +179,13 @@ spec:
 - Default chunk size: 300 tokens
 - Default overlap: 50 tokens
 - Cache TTL: 24 hours
-- Supported databases: Qdrant (default), In-Memory, others extensible
+- Supported databases: MongoDB (default), In-Memory, others extensible
 
 ## 🔗 References
 
 - [Medium Article](https://medium.com/@sharanharsoor/the-complete-guide-to-embeddings-and-rag-from-theory-to-production-758a16d747ac)
 - [Sentence Transformers](https://www.sbert.net/)
-- [Qdrant](https://qdrant.tech/)
+- [MongoDB](https://www.mongodb.com/)
 - [FastAPI](https://fastapi.tiangolo.com/)
 
 ## ✨ Next Steps

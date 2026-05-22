@@ -11,7 +11,7 @@ pydantic-settings==2.0.3
 python-dotenv==1.0.0
 prometheus-client==0.18.0
 python-multipart==0.0.6
-qdrant-client==1.17.1
+pymongo==4.8.0
 nltk==3.8.1
 langchain==0.0.331
 typing-extensions==4.8.0

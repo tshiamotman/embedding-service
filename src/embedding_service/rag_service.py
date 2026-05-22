@@ -6,7 +6,7 @@ from datetime import datetime
 from src.embedding_service.models import DocumentChunk, ChunkMetadata, SearchResult
 from src.embedding_service.models.embedding import EmbeddingModel
 from src.embedding_service.chunking import DocumentChunker
-from src.embedding_service.storage import VectorStore, InMemoryVectorStore, QdrantVectorStore
+from src.embedding_service.storage import VectorStore, InMemoryVectorStore, MongoVectorStore
 from src.embedding_service.utils import ContentHashCache, MetricsRecorder, ContentDeduplicator, get_logger
 from src.embedding_service.config import settings
 from src.embedding_service.chunking import TokenCounter
@@ -26,11 +26,11 @@ class RAGService:
         if vector_store:
             self.vector_store = vector_store
         else:
-            if settings.vector_db_type == "qdrant":
-                self.vector_store = QdrantVectorStore(
-                    host=settings.vector_db_host,
-                    port=settings.vector_db_port,
-                    api_key=settings.vector_db_api_key,
+            if settings.vector_db_type == "mongo":
+                self.vector_store = MongoVectorStore(
+                    uri=settings.vector_db_uri,
+                    db_name=settings.vector_db_name,
+                    collection_name=settings.vector_db_collection,
                 )
             else:
                 logger.warning("Unknown vector DB type, using in-memory store")

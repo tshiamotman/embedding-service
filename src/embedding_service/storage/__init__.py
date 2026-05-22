@@ -1,9 +1,9 @@
 """Storage module."""
 
-from .vector_store import VectorStore, QdrantVectorStore, InMemoryVectorStore
+from .vector_store import VectorStore, MongoVectorStore, InMemoryVectorStore
 
 __all__ = [
     "VectorStore",
-    "QdrantVectorStore",
+    "MongoVectorStore",
     "InMemoryVectorStore",
 ]

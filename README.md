@@ -12,7 +12,7 @@ A complete, production-ready embedding and Retrieval-Augmented Generation (RAG) 
   - Semantic chunking (preserves sentence boundaries)
   - Token-based chunking (fixed-size with overlap)
   - Hybrid chunking (combines both approaches)
-- **Vector Database Integration**: Support for Qdrant with easy extensibility
+- **Vector Database Integration**: Support for MongoDB with easy extensibility
 - **Content Deduplication**: Reduces embedding costs by detecting duplicate content
 - **Redis Caching**: Content-aware embedding caching with SHA256 hashing
 - **Semantic Search**: Find relevant document chunks by semantic similarity
@@ -46,7 +46,7 @@ A complete, production-ready embedding and Retrieval-Augmented Generation (RAG) 
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │
 │  │ Embeddings   │  │ Chunking     │  │ Vector Store │       │
 │  │              │  │              │  │              │       │
-│  │ • Generation │  │ • Semantic   │  │ • Qdrant     │       │
+│  │ • Generation │  │ • Semantic   │  │ • MongoDB    │       │
 │  │ • Caching    │  │ • Token-based│  │ • In-Memory  │       │
 │  │ • Metrics    │  │ • Hybrid     │  │ • Extensible │       │
 │  └──────────────┘  └──────────────┘  └──────────────┘       │
@@ -103,7 +103,7 @@ docker-compose up -d
 ```
 
 This starts:
-- **Qdrant** (Vector Database) on port 6333
+- **MongoDB** (Vector Database) on port 27017
 - **Redis** (Cache) on port 6379
 - **Embedding Service** on port 8000
 - **Prometheus Metrics** on port 9090
@@ -180,9 +180,10 @@ EMBEDDING_MODEL=all-MiniLM-L6-v2
 EMBEDDING_BATCH_SIZE=32
 
 # Vector Database
-VECTOR_DB_TYPE=qdrant
-VECTOR_DB_HOST=localhost
-VECTOR_DB_PORT=6333
+VECTOR_DB_TYPE=mongo
+VECTOR_DB_URI=mongodb://localhost:27017
+VECTOR_DB_NAME=embedding_service
+VECTOR_DB_COLLECTION=document_chunks
 
 # Redis Cache
 REDIS_HOST=localhost
@@ -241,7 +242,7 @@ Embeddings are lossy, compressed representations. LLMs need the original text to
 - **Hybrid**: Best of both - semantic awareness with token constraints
 
 ### 3. Vector Database Choice
-- **Qdrant**: Recommended for production with advanced filtering
+- **MongoDB**: Document-oriented vector storage with operational simplicity
 - **In-Memory**: For testing and development
 - **Extensible**: Easy to add Milvus, Weaviate, Pinecone support
 
@@ -268,7 +269,7 @@ Embeddings are lossy, compressed representations. LLMs need the original text to
 
 1. **Load Balancing**: Use multiple instances with Redis as session store
 2. **Monitoring**: Integrate with Prometheus and Grafana
-3. **Backup**: Regular backups of Qdrant vector database
+3. **Backup**: Regular backups of MongoDB vector database
 4. **Scaling**: Horizontal scaling with shared Redis and Vector DB
 5. **Security**: Use API keys, HTTPS, and proper authentication
 

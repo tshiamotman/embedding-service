@@ -66,7 +66,7 @@ embedding-service/
 
 ### `storage/`
 - **VectorStore**: Abstract interface for vector databases
-- **QdrantVectorStore**: Production-ready Qdrant integration
+- **MongoVectorStore**: Production-ready MongoDB integration
 - **InMemoryVectorStore**: Testing/development store
 
 ### `utils/`
@@ -151,8 +151,8 @@ All settings in `src/embedding_service/config.py` can be overridden via environm
 
 - `SERVICE_PORT` (default: 8000)
 - `EMBEDDING_MODEL` (default: all-MiniLM-L6-v2)
-- `VECTOR_DB_TYPE` (default: qdrant)
-- `VECTOR_DB_HOST` (default: localhost)
+- `VECTOR_DB_TYPE` (default: mongo)
+- `VECTOR_DB_URI` (default: mongodb://localhost:27017)
 - `REDIS_HOST` (default: localhost)
 - `CHUNKING_STRATEGY` (default: semantic)
 - `MAX_CHUNK_TOKENS` (default: 300)
@@ -169,7 +169,7 @@ All settings in `src/embedding_service/config.py` can be overridden via environm
 
 - [ ] Configure production `.env` file
 - [ ] Set up persistent Redis
-- [ ] Set up Qdrant with persistence
+- [ ] Set up MongoDB with persistence
 - [ ] Configure CORS appropriately
 - [ ] Set up monitoring and alerting
 - [ ] Configure logging aggregation

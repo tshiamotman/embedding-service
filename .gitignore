@@ -61,7 +61,7 @@ logs/
 *.db
 *.sqlite
 *.sqlite3
-qdrant_storage/
+mongo_data/
 
 # Cache
 .cache/

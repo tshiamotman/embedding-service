@@ -81,25 +81,31 @@ async def generate_embeddings(request: EmbeddingRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/index", response_model=DocumentIndexResponse)
-async def index_document(request: DocumentIndexRequest):
-    """Index a document for search."""
+@router.post("/index", response_model=list[DocumentIndexResponse])
+async def index_document(requests: list[DocumentIndexRequest]):
+    """Index one or more documents for search."""
     try:
         rag_service = get_rag_service()
 
-        result = rag_service.index_document(
-            document_id=request.document_id,
-            content=request.content,
-            metadata=request.metadata,
-            chunk_size=request.chunk_size,
-        )
+        responses: list[DocumentIndexResponse] = []
+        for request in requests:
+            result = rag_service.index_document(
+                document_id=request.document_id,
+                content=request.content,
+                metadata=request.metadata,
+                chunk_size=request.chunk_size,
+            )
 
-        return DocumentIndexResponse(
-            document_id=result["document_id"],
-            chunks_created=result["chunks_created"],
-            total_tokens=result["total_tokens"],
-            indexed_at=result["indexed_at"],
-        )
+            responses.append(
+                DocumentIndexResponse(
+                    document_id=result["document_id"],
+                    chunks_created=result["chunks_created"],
+                    total_tokens=result["total_tokens"],
+                    indexed_at=result["indexed_at"],
+                )
+            )
+
+        return responses
     except Exception as e:
         logger.error(f"Indexing error: {e}")
         raise HTTPException(status_code=500, detail=str(e))

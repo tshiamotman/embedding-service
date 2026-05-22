@@ -3,8 +3,8 @@
 from abc import ABC, abstractmethod
 from typing import List, Dict, Any, Optional
 import time
-from urllib import response
-from ..models import DocumentChunk, ChunkMetadata
+import numpy as np
+from ..models import DocumentChunk
 from ..utils import MetricsRecorder, get_logger
 
 logger = get_logger(__name__)
@@ -39,85 +39,93 @@ class VectorStore(ABC):
         pass
 
 
-class QdrantVectorStore(VectorStore):
-    """Qdrant vector database implementation."""
+class MongoVectorStore(VectorStore):
+    """MongoDB vector database implementation.
 
-    def __init__(self, host: str, port: int, api_key: Optional[str] = None):
-        """Initialize Qdrant client."""
+    This implementation stores embeddings in MongoDB and computes cosine
+    similarity in application code during search.
+    """
+
+    def __init__(
+        self,
+        uri: str,
+        db_name: str = "embedding_service",
+        collection_name: str = "document_chunks",
+    ):
+        """Initialize MongoDB client."""
         try:
-            from qdrant_client import QdrantClient
-            from qdrant_client.models import Distance, VectorParams
+            from pymongo import MongoClient
 
-            self.QdrantClient = QdrantClient
-            self.Distance = Distance
-            self.VectorParams = VectorParams
-
-            self.client = QdrantClient(url=f"http://{host}:{port}", api_key=api_key)
-            self.collection_name = "embeddings"
-            self.embedding_size = 384  # all-MiniLM-L6-v2 default
-            logger.info("Qdrant client initialized")
+            self.client = MongoClient(uri)
+            self.db = self.client[db_name]
+            self.collection = self.db[collection_name]
+            self.collection_name = collection_name
+            self._ensure_collection()
+            logger.info("MongoDB client initialized")
         except Exception as e:
-            logger.error(f"Failed to initialize Qdrant: {e}")
+            logger.error(f"Failed to initialize MongoDB: {e}")
             raise
 
     def _ensure_collection(self):
-        """Ensure collection exists."""
+        """Ensure indexes exist."""
         try:
-            collections = self.client.get_collections()
-            collection_names = [c.name for c in collections.collections]
-
-            if self.collection_name not in collection_names:
-                self.client.create_collection(
-                    collection_name=self.collection_name,
-                    vectors_config=self.VectorParams(
-                        size=self.embedding_size,
-                        distance=self.Distance.COSINE,
-                    ),
-                )
-                logger.info(f"Created collection: {self.collection_name}")
+            # Unique chunk identifier allows idempotent upserts.
+            self.collection.create_index("id", unique=True)
+            self.collection.create_index("metadata.document_id")
         except Exception as e:
-            logger.error(f"Failed to ensure collection: {e}")
+            logger.error(f"Failed to ensure MongoDB collection indexes: {e}")
             raise
 
-    def add_chunks(self, chunks: List[DocumentChunk]) -> bool:
-        """Add chunks to Qdrant."""
-        try:
-            self._ensure_collection()
+    @staticmethod
+    def _cosine_similarity(a: List[float], b: List[float]) -> float:
+        """Compute cosine similarity between two vectors."""
+        vec_a = np.array(a, dtype=np.float32)
+        vec_b = np.array(b, dtype=np.float32)
 
-            points = []
-            for i, chunk in enumerate(chunks):
+        norm_a = np.linalg.norm(vec_a)
+        norm_b = np.linalg.norm(vec_b)
+        if norm_a == 0.0 or norm_b == 0.0:
+            return 0.0
+
+        return float(np.dot(vec_a, vec_b) / (norm_a * norm_b))
+
+    def add_chunks(self, chunks: List[DocumentChunk]) -> bool:
+        """Add chunks to MongoDB."""
+        try:
+            from pymongo import UpdateOne
+
+            operations = []
+            for chunk in chunks:
                 if chunk.embedding is None:
                     logger.warning(f"Chunk {chunk.id} has no embedding, skipping")
                     continue
 
-                points.append(
-                    {
-                        "id": hash(chunk.id) % (2**31),  # Qdrant requires uint64
-                        "vector": chunk.embedding,
-                        "payload": {
-                            "id": chunk.id,
-                            "text": chunk.text,
-                            "document_id": chunk.metadata.document_id,
-                            "chunk_index": chunk.metadata.chunk_index,
-                            "source": chunk.metadata.source,
-                            "page_number": chunk.metadata.page_number,
-                            "token_count": chunk.token_count,
-                        },
-                    }
+                doc = {
+                    "id": chunk.id,
+                    "text": chunk.text,
+                    "embedding": chunk.embedding,
+                    "token_count": chunk.token_count,
+                    "metadata": {
+                        "document_id": chunk.metadata.document_id,
+                        "chunk_index": chunk.metadata.chunk_index,
+                        "source": chunk.metadata.source,
+                        "page_number": chunk.metadata.page_number,
+                        "offset_start": chunk.metadata.offset_start,
+                        "offset_end": chunk.metadata.offset_end,
+                        "custom_metadata": chunk.metadata.custom_metadata,
+                    },
+                }
+                operations.append(
+                    UpdateOne({"id": chunk.id}, {"$set": doc}, upsert=True)
                 )
 
-            if points:
-                from qdrant_client.models import PointStruct
-
-                self.client.upsert(
-                    collection_name=self.collection_name,
-                    points=[PointStruct(**p) for p in points],
-                )
-                logger.info(f"Added {len(points)} chunks to Qdrant")
+            if operations:
+                self.collection.bulk_write(operations, ordered=False)
+                logger.info(f"Added {len(operations)} chunks to MongoDB")
                 return True
             return False
         except Exception as e:
-            logger.error(f"Failed to add chunks to Qdrant: {e}")
+            logger.error(f"Failed to add chunks to MongoDB: {e}")
             return False
 
     def search(
@@ -126,60 +134,73 @@ class QdrantVectorStore(VectorStore):
         top_k: int = 5,
         filters: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
-        """Search in Qdrant."""
+        """Search in MongoDB by cosine similarity."""
         try:
             start_time = time.time()
-            self._ensure_collection()
 
-            response = self.client.query_points(
-                collection_name=self.collection_name,
-                query=query_embedding,
-                query_filter=None,
-                limit=top_k,
-            )
-            results = response.points
+            mongo_query = {}
+            if filters:
+                for key, value in filters.items():
+                    if "." in key:
+                        mongo_query[key] = value
+                    else:
+                        mongo_query[f"metadata.{key}"] = value
+
+            projection = {
+                "_id": 0,
+                "id": 1,
+                "text": 1,
+                "embedding": 1,
+                "metadata": 1,
+            }
+            documents = list(self.collection.find(mongo_query, projection))
+
+            scored_results = []
+            for doc in documents:
+                embedding = doc.get("embedding")
+                if not embedding:
+                    continue
+
+                score = self._cosine_similarity(query_embedding, embedding)
+                scored_results.append(
+                    {
+                        "id": doc.get("id"),
+                        "score": score,
+                        "text": doc.get("text", ""),
+                        "metadata": doc.get("metadata", {}),
+                    }
+                )
+
+            scored_results.sort(key=lambda x: x["score"], reverse=True)
+            results = scored_results[:top_k]
 
             latency_ms = (time.time() - start_time) * 1000
             MetricsRecorder.record_vector_db_query(latency_ms)
-
-            return [
-                {
-                    "id": r.payload["id"],
-                    "score": r.score,
-                    "text": r.payload["text"],
-                    "metadata": {
-                        "document_id": r.payload["document_id"],
-                        "chunk_index": r.payload["chunk_index"],
-                        "source": r.payload.get("source"),
-                        "page_number": r.payload.get("page_number"),
-                    },
-                }
-                for r in results
-            ]
+            return results
         except Exception as e:
             logger.error(f"Search failed: {e}")
             MetricsRecorder.record_vector_db_query(0, status="error")
             return []
 
     def delete_document(self, document_id: str) -> bool:
-        """Delete document from Qdrant."""
+        """Delete document from MongoDB."""
         try:
-            self._ensure_collection()
-            # Note: Qdrant doesn't have built-in document deletion by metadata
-            # This is a simplified implementation
-            logger.info(f"Document deletion not fully implemented for Qdrant")
+            result = self.collection.delete_many({"metadata.document_id": document_id})
+            logger.info(
+                f"Deleted {result.deleted_count} chunks for document {document_id}"
+            )
             return True
         except Exception as e:
             logger.error(f"Failed to delete document: {e}")
             return False
 
     def health_check(self) -> bool:
-        """Check Qdrant health."""
+        """Check MongoDB health."""
         try:
-            self.client.get_collections()
+            self.client.admin.command("ping")
             return True
         except Exception as e:
-            logger.error(f"Qdrant health check failed: {e}")
+            logger.error(f"MongoDB health check failed: {e}")
             return False
 
 
