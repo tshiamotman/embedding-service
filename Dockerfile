@@ -1,33 +1,13 @@
 FROM python:3.11-slim
 
-WORKDIR /app
+ENV PORT 11536
+EXPOSE 11536
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    g++ \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p usr/src/app
+WORKDIR /usr/src/app
 
-# Copy requirements
-COPY requirements.txt .
+COPY . .
 
-# Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Download NLTK data
-RUN python -m nltk.downloader punkt
-
-# Copy application
-COPY src/ src/
-COPY config/ config/
-
-# Expose ports
-EXPOSE 8000 9090
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8000/api/v1/health || exit 1
-
-# Run application
-CMD ["python", "-m", "uvicorn", "src.embedding_service.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "uvicorn", "main:src.embedding_service.main", "--host", "0.0.0.0", "--port", "11536"]

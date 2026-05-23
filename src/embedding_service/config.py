@@ -18,11 +18,13 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     embedding_cache_ttl: int = 86400  # 24 hours
 
-    # Vector Database
-    vector_db_type: str = "qdrant"
-    vector_db_host: str = "localhost"
-    vector_db_port: int = 6333
-    vector_db_api_key: Optional[str] = None
+    # MongoDB Configuration
+    mongo_host: str = "localhost"
+    mongo_port: int = 27017
+    mongo_db: str = "embedding_service"
+    mongo_collection: str = "chunks"
+    mongo_username: Optional[str] = None
+    mongo_password: Optional[str] = None
 
     # Redis Caching
     redis_host: str = "localhost"
@@ -43,6 +45,9 @@ class Settings(BaseSettings):
     # Metrics
     enable_metrics: bool = True
     metrics_port: int = 9090
+
+    # Model Cache
+    model_cache_dir: str = "./model_cache"
 
     class Config:
         env_file = "config/.env"

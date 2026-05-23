@@ -25,7 +25,7 @@ class EmbeddingModel:
         """Load the embedding model."""
         try:
             logger.info(f"Loading model: {self.model_name}")
-            self.model = SentenceTransformer(self.model_name, device=self.device)
+            self.model = SentenceTransformer(self.model_name, device=self.device, cache_folder=settings.model_cache_dir)
             logger.info(f"Model loaded successfully. Dimensions: {self.get_embedding_dimension()}")
         except Exception as e:
             logger.error(f"Failed to load model: {e}")
