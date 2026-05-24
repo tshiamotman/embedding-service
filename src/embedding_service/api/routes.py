@@ -25,11 +25,20 @@ router = APIRouter(prefix="/api/v1", tags=["embedding"])
 _rag_service: Optional[RAGService] = None
 
 
+def set_rag_service(service: RAGService) -> None:
+    """Set the RAG service instance (called during startup)."""
+    global _rag_service
+    _rag_service = service
+    logger.info("RAG service set for API endpoints")
+
+
 def get_rag_service() -> RAGService:
     """Get RAG service instance."""
     global _rag_service
     if _rag_service is None:
-        _rag_service = RAGService()
+        raise RuntimeError(
+            "RAG service not initialized. Ensure startup event completed successfully."
+        )
     return _rag_service
 
 

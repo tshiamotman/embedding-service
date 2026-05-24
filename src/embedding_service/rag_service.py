@@ -7,7 +7,7 @@ from src.embedding_service.models import DocumentChunk, ChunkMetadata, SearchRes
 from src.embedding_service.models.embedding import EmbeddingModel
 from src.embedding_service.chunking import DocumentChunker
 from src.embedding_service.storage import VectorStore, InMemoryVectorStore, MongoDBVectorStore
-from src.embedding_service.utils import ContentHashCache, MetricsRecorder, ContentDeduplicator, get_logger
+from src.embedding_service.utils import MetricsRecorder, ContentDeduplicator, get_logger
 from src.embedding_service.config import settings
 from src.embedding_service.chunking import TokenCounter
 
@@ -39,32 +39,13 @@ class RAGService:
                 logger.warning(f"Failed to initialize MongoDB: {e}. Using in-memory store")
                 self.vector_store = InMemoryVectorStore()
 
-        # Initialize cache
-        self.cache = ContentHashCache(
-            host=settings.redis_host,
-            port=settings.redis_port,
-            db=settings.redis_db,
-            password=settings.redis_password,
-            ttl=settings.embedding_cache_ttl,
-        )
-
         logger.info("RAG Service initialized successfully")
 
-    def embed_text(self, text: str, use_cache: bool = True) -> Optional[List[float]]:
-        """Generate embedding for text with caching."""
-        if use_cache:
-            cached = self.cache.get_embedding(text)
-            if cached:
-                MetricsRecorder.record_cache_hit()
-                return cached
-            MetricsRecorder.record_cache_miss()
-
+    def embed_text(self, text: str) -> Optional[List[float]]:
+        """Generate embedding for text."""
         start_time = time.time()
         embedding = self.embedding_model.embed_text(text).tolist()
         latency_ms = (time.time() - start_time) * 1000
-
-        if use_cache:
-            self.cache.set_embedding(text, embedding)
 
         MetricsRecorder.record_embedding(latency_ms, 1)
         return embedding
@@ -72,7 +53,6 @@ class RAGService:
     def embed_texts(
         self,
         texts: List[str],
-        use_cache: bool = True,
         deduplicate: bool = True,
     ) -> tuple:
         """Generate embeddings for multiple texts."""
@@ -90,7 +70,7 @@ class RAGService:
 
         embeddings = []
         for text in unique_texts:
-            emb = self.embed_text(text, use_cache=use_cache)
+            emb = self.embed_text(text)
             if emb:
                 embeddings.append(emb)
 
@@ -185,7 +165,7 @@ class RAGService:
         start_time = time.time()
 
         # Generate query embedding
-        query_embedding = self.embed_text(query, use_cache=True)
+        query_embedding = self.embed_text(query)
         if not query_embedding:
             logger.error("Failed to generate query embedding")
             return []
@@ -225,6 +205,5 @@ class RAGService:
             "status": "healthy" if self.vector_store.health_check() else "unhealthy",
             "embedding_model": self.embedding_model.model_name,
             "embedding_dimension": self.embedding_model.get_embedding_dimension(),
-            "vector_store": settings.vector_db_type,
-            "cache_stats": self.cache.get_cache_stats(),
+            "vector_store": "mongodb",
         }

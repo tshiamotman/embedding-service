@@ -16,7 +16,6 @@ class Settings(BaseSettings):
     # Embedding Model
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_batch_size: int = 32
-    embedding_cache_ttl: int = 86400  # 24 hours
 
     # MongoDB Configuration
     mongo_host: str = "localhost"
@@ -25,13 +24,6 @@ class Settings(BaseSettings):
     mongo_collection: str = "chunks"
     mongo_username: Optional[str] = None
     mongo_password: Optional[str] = None
-
-    # Redis Caching
-    redis_host: str = "localhost"
-    redis_port: int = 6379
-    redis_db: int = 0
-    redis_password: Optional[str] = None
-    redis_ttl: int = 86400
 
     # Chunking
     max_chunk_tokens: int = 300
